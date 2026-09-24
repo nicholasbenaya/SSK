@@ -1,13 +1,43 @@
 """
 Program Enkripsi
 Mendukung 4 tipe enkripsi:
-1. Kata ke Kata (Caesar Shift +5)
+1. Kata ke Kata (Penggantian huruf A-Z dengan Hero Dota)
 2. Kata ke Angka (Representasi ASCII desimal)
 3. Kata ke Simbol (Pemetaan ke simbol khusus)
-4. Kata ke Campuran dari ketiganya (Kombinasi huruf, angka ASCII, dan simbol)
+4. Kata ke Campuran dari ketiganya (Kombinasi Hero Dota, angka ASCII, dan simbol)
 """
 
 import sys
+
+# Peta Hero Dota untuk huruf A-Z
+DOTA_HEROES = {
+    'A': 'Axe',
+    'B': 'Bane',
+    'C': 'Chen',
+    'D': 'Doom',
+    'E': 'Enigma',
+    'F': 'FacelessVoid',
+    'G': 'Grimstroke',
+    'H': 'Huskar',
+    'I': 'Invoker',
+    'J': 'Juggernaut',
+    'K': 'Kunkka',
+    'L': 'Lina',
+    'M': 'Mirana',
+    'N': 'Necrophos',
+    'O': 'Oracle',
+    'P': 'Pudge',
+    'Q': 'QueenOfPain',
+    'R': 'Riki',
+    'S': 'Sniper',
+    'T': 'Tiny',
+    'U': 'Ursa',
+    'V': 'Viper',
+    'W': 'Weaver',
+    'X': 'Xin',
+    'Y': 'Yurnero',
+    'Z': 'Zeus',
+}
 
 # Peta simbol unik untuk 26 huruf alfabet
 SYMBOL_MAP = {
@@ -20,16 +50,27 @@ SYMBOL_MAP = {
 }
 
 
-def enkripsi_kata_ke_kata(teks: str, shift: int = 5) -> str:
-    """Enkripsi teks ke teks lain menggunakan pergeseran huruf (Caesar Cipher)."""
+def enkripsi_kata_ke_kata(teks: str) -> str:
+    """
+    Enkripsi teks dengan mengganti huruf A-Z dengan nama hero Dota.
+    - Huruf besar -> Nama hero Titlecase (misal: 'H' -> 'Huskar')
+    - Huruf kecil -> Nama hero lowercase (misal: 'h' -> 'huskar')
+    - Huruf berurutan dipisahkan tanda hubung '-'
+    - Spasi dan karakter non-alfabet lainnya dipertahankan.
+    """
     hasil = []
-    for char in teks:
-        if 'a' <= char <= 'z':
-            hasil.append(chr((ord(char) - ord('a') + shift) % 26 + ord('a')))
-        elif 'A' <= char <= 'Z':
-            hasil.append(chr((ord(char) - ord('A') + shift) % 26 + ord('A')))
+    i = 0
+    n = len(teks)
+    while i < n:
+        char = teks[i]
+        if char.upper() in DOTA_HEROES:
+            hero = DOTA_HEROES[char.upper()]
+            hasil.append(hero if char.isupper() else hero.lower())
+            if i + 1 < n and teks[i + 1].upper() in DOTA_HEROES:
+                hasil.append("-")
         else:
             hasil.append(char)
+        i += 1
     return "".join(hasil)
 
 
@@ -44,39 +85,37 @@ def enkripsi_kata_ke_simbol(teks: str) -> str:
     - Huruf kecil -> simbol langsung
     - Huruf besar -> diawali tanda '^' + simbol
     - Spasi -> tanda titik '.'
-    - Angka -> diawali tanda '\\' + angka
-    - Karakter lain -> dipertahankan
+    - Angka dan karakter non-alfabet lainnya -> diawali tanda '\\' untuk mencegah tabrakan
     """
     hasil = []
     for char in teks:
-        if char in SYMBOL_MAP:
-            hasil.append(SYMBOL_MAP[char])
-        elif char.lower() in SYMBOL_MAP and char.isupper():
-            hasil.append('^' + SYMBOL_MAP[char.lower()])
+        if char.lower() in SYMBOL_MAP and char.isalpha():
+            if char.isupper():
+                hasil.append('^' + SYMBOL_MAP[char.lower()])
+            else:
+                hasil.append(SYMBOL_MAP[char])
         elif char == ' ':
             hasil.append('.')
-        elif char.isdigit():
-            hasil.append('\\' + char)
         else:
-            hasil.append(char)
+            hasil.append('\\' + char)
     return "".join(hasil)
 
 
 def enkripsi_kata_ke_campuran(teks: str) -> str:
     """
-    Enkripsi teks ke campuran huruf, angka, dan simbol.
-    Setiap karakter dienkripsi menjadi 1 token: [Huruf][3-digit Angka ASCII][Simbol]
+    Enkripsi teks ke campuran nama hero Dota, angka, dan simbol.
+    Setiap karakter dienkripsi menjadi 1 token: [HeroDota][3-digit Angka ASCII][Simbol]
     """
     tokens = []
     for char in teks:
-        # Komponen huruf
-        if char.isalpha():
-            base = ord('a') if char.islower() else ord('A')
-            huruf = chr((ord(char) - base + 5) % 26 + base)
+        # Komponen hero Dota / kata
+        if char.upper() in DOTA_HEROES:
+            hero = DOTA_HEROES[char.upper()]
+            komponen_kata = hero if char.isupper() else hero.lower()
         elif char == ' ':
-            huruf = 'X'
+            komponen_kata = 'Space'
         else:
-            huruf = 'Z'
+            komponen_kata = 'Other'
         
         # Komponen angka (ASCII 3 digit)
         angka = f"{ord(char):03d}"
@@ -84,14 +123,14 @@ def enkripsi_kata_ke_campuran(teks: str) -> str:
         # Komponen simbol
         simbol = SYMBOL_MAP.get(char.lower(), '.' if char == ' ' else '#')
         
-        tokens.append(f"{huruf}{angka}{simbol}")
+        tokens.append(f"{komponen_kata}{angka}{simbol}")
     
     return " ".join(tokens)
 
 
 def normalisasi_tipe(pilihan: str) -> str:
     pilihan = pilihan.strip().lower()
-    if pilihan in ['1', 'kata ke kata', 'kata-ke-kata', 'kata']:
+    if pilihan in ['1', 'kata ke kata', 'kata-ke-kata', 'kata', 'hero', 'dota']:
         return 'kata'
     elif pilihan in ['2', 'kata ke angka', 'kata-ke-angka', 'angka']:
         return 'angka'
@@ -114,7 +153,7 @@ def main():
     else:
         teks = input("Masukkan kata / teks yang ingin dienkripsi: ")
         print("\nPilih Tipe Enkripsi:")
-        print("  1. Kata ke kata")
+        print("  1. Kata ke kata (Hero Dota)")
         print("  2. Kata ke angka")
         print("  3. Kata ke simbol")
         print("  4. Kata ke campuran dari ketiganya")
@@ -125,11 +164,11 @@ def main():
     tipe = normalisasi_tipe(tipe_input)
     while not tipe:
         print("[Error] Tipe enkripsi tidak valid!")
-        tipe_input = input("Silakan pilih kembali (1: kata, 2: angka, 3: simbol, 4: campuran): ")
+        tipe_input = input("Silakan pilih kembali (1: kata/dota, 2: angka, 3: simbol, 4: campuran): ")
         tipe = normalisasi_tipe(tipe_input)
 
     if tipe == 'kata':
-        label = "Kata ke Kata"
+        label = "Kata ke Kata (Hero Dota)"
         hasil = enkripsi_kata_ke_kata(teks)
     elif tipe == 'angka':
         label = "Kata ke Angka"

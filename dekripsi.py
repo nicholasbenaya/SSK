@@ -1,14 +1,45 @@
 """
 Program Dekripsi
 Mendukung 4 tipe dekripsi:
-1. Kata ke Kata (Pembalikan Caesar Shift -5)
+1. Kata ke Kata (Pembalikan nama Hero Dota ke huruf A-Z)
 2. Kata ke Angka (Pembalikan dari representasi ASCII)
 3. Kata ke Simbol (Pembalikan dari pemetaan simbol)
-4. Kata ke Campuran dari ketiganya (Pembalikan dari token campuran huruf, angka, simbol)
+4. Kata ke Campuran dari ketiganya (Pembalikan dari token campuran Hero Dota, angka, simbol)
 """
 
 import sys
 import re
+
+# Peta Hero Dota untuk huruf A-Z
+DOTA_HEROES = {
+    'A': 'Axe',
+    'B': 'Bane',
+    'C': 'Chen',
+    'D': 'Doom',
+    'E': 'Enigma',
+    'F': 'FacelessVoid',
+    'G': 'Grimstroke',
+    'H': 'Huskar',
+    'I': 'Invoker',
+    'J': 'Juggernaut',
+    'K': 'Kunkka',
+    'L': 'Lina',
+    'M': 'Mirana',
+    'N': 'Necrophos',
+    'O': 'Oracle',
+    'P': 'Pudge',
+    'Q': 'QueenOfPain',
+    'R': 'Riki',
+    'S': 'Sniper',
+    'T': 'Tiny',
+    'U': 'Ursa',
+    'V': 'Viper',
+    'W': 'Weaver',
+    'X': 'Xin',
+    'Y': 'Yurnero',
+    'Z': 'Zeus',
+}
+REVERSE_DOTA_HEROES = {hero.lower(): letter for letter, hero in DOTA_HEROES.items()}
 
 # Peta simbol untuk pembalikannya
 SYMBOL_MAP = {
@@ -22,16 +53,35 @@ SYMBOL_MAP = {
 REVERSE_SYMBOL_MAP = {v: k for k, v in SYMBOL_MAP.items()}
 
 
-def dekripsi_kata_ke_kata(terenkripsi: str, shift: int = 5) -> str:
-    """Dekripsi teks dari pergeseran Caesar cipher dengan membalikkan nilai shift."""
+def dekripsi_kata_ke_kata(terenkripsi: str) -> str:
+    """
+    Dekripsi representasi nama hero Dota kembali ke huruf A-Z:
+    - Huruf kapital awal / Titlecase -> huruf kapital
+    - Lowercase -> huruf kecil
+    - Mengabaikan tanda pemisah '-' antar hero
+    - Spasi dan karakter lain dipertahankan
+    """
+    hero_names = sorted(REVERSE_DOTA_HEROES.keys(), key=len, reverse=True)
     hasil = []
-    for char in terenkripsi:
-        if 'a' <= char <= 'z':
-            hasil.append(chr((ord(char) - ord('a') - shift) % 26 + ord('a')))
-        elif 'A' <= char <= 'Z':
-            hasil.append(chr((ord(char) - ord('A') - shift) % 26 + ord('A')))
+    i = 0
+    n = len(terenkripsi)
+    while i < n:
+        matched_hero = None
+        for hero in hero_names:
+            if terenkripsi[i:i + len(hero)].lower() == hero:
+                matched_hero = terenkripsi[i:i + len(hero)]
+                break
+
+        if matched_hero:
+            huruf_asli = REVERSE_DOTA_HEROES[matched_hero.lower()]
+            hasil.append(huruf_asli.upper() if matched_hero[0].isupper() else huruf_asli.lower())
+            i += len(matched_hero)
+            if i < n and terenkripsi[i] == '-':
+                i += 1
         else:
-            hasil.append(char)
+            hasil.append(terenkripsi[i])
+            i += 1
+
     return "".join(hasil)
 
 
@@ -51,20 +101,20 @@ def dekripsi_kata_ke_angka(terenkripsi: str) -> str:
 def dekripsi_kata_ke_simbol(terenkripsi: str) -> str:
     """
     Dekripsi simbol khusus kembali ke teks asli:
+    - '\\' + karakter -> karakter literal (angka, tanda baca, simbol)
     - '^' + simbol -> huruf besar
     - simbol -> huruf kecil
     - '.' atau spasi -> spasi
-    - '\\' + angka -> angka
     """
     hasil = []
     i = 0
     n = len(terenkripsi)
     while i < n:
-        if terenkripsi[i] == '^' and i + 1 < n and terenkripsi[i + 1] in REVERSE_SYMBOL_MAP:
-            hasil.append(REVERSE_SYMBOL_MAP[terenkripsi[i + 1]].upper())
-            i += 2
-        elif terenkripsi[i] == '\\' and i + 1 < n and terenkripsi[i + 1].isdigit():
+        if terenkripsi[i] == '\\' and i + 1 < n:
             hasil.append(terenkripsi[i + 1])
+            i += 2
+        elif terenkripsi[i] == '^' and i + 1 < n and terenkripsi[i + 1] in REVERSE_SYMBOL_MAP:
+            hasil.append(REVERSE_SYMBOL_MAP[terenkripsi[i + 1]].upper())
             i += 2
         elif terenkripsi[i] in REVERSE_SYMBOL_MAP:
             hasil.append(REVERSE_SYMBOL_MAP[terenkripsi[i]])
@@ -83,10 +133,9 @@ def dekripsi_kata_ke_simbol(terenkripsi: str) -> str:
 
 def dekripsi_kata_ke_campuran(terenkripsi: str) -> str:
     """
-    Dekripsi token campuran huruf, angka, dan simbol.
+    Dekripsi token campuran hero Dota, angka, dan simbol.
     Mengekstrak nilai ASCII (3 digit angka) dari setiap token untuk mengembalikan karakter asli.
     """
-    # Mencocokkan nilai kode angka ASCII pada setiap token
     pola_angka = re.findall(r'(\d{1,4})', terenkripsi)
     hasil = []
     for kode in pola_angka:
@@ -99,7 +148,7 @@ def dekripsi_kata_ke_campuran(terenkripsi: str) -> str:
 
 def normalisasi_tipe(pilihan: str) -> str:
     pilihan = pilihan.strip().lower()
-    if pilihan in ['1', 'kata ke kata', 'kata-ke-kata', 'kata']:
+    if pilihan in ['1', 'kata ke kata', 'kata-ke-kata', 'kata', 'hero', 'dota']:
         return 'kata'
     elif pilihan in ['2', 'kata ke angka', 'kata-ke-angka', 'angka']:
         return 'angka'
@@ -122,7 +171,7 @@ def main():
     else:
         data_terenkripsi = input("Masukkan data terenkripsi: ")
         print("\nPilih Tipe Dekripsi yang Sesuai:")
-        print("  1. Kata ke kata")
+        print("  1. Kata ke kata (Hero Dota)")
         print("  2. Kata ke angka")
         print("  3. Kata ke simbol")
         print("  4. Kata ke campuran dari ketiganya")
@@ -133,11 +182,11 @@ def main():
     tipe = normalisasi_tipe(tipe_input)
     while not tipe:
         print("[Error] Tipe enkripsi tidak valid!")
-        tipe_input = input("Silakan pilih kembali (1: kata, 2: angka, 3: simbol, 4: campuran): ")
+        tipe_input = input("Silakan pilih kembali (1: kata/dota, 2: angka, 3: simbol, 4: campuran): ")
         tipe = normalisasi_tipe(tipe_input)
 
     if tipe == 'kata':
-        label = "Kata ke Kata"
+        label = "Kata ke Kata (Hero Dota)"
         hasil = dekripsi_kata_ke_kata(data_terenkripsi)
     elif tipe == 'angka':
         label = "Kata ke Angka"
